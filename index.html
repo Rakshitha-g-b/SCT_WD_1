@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Interactive Fixed Navigation Menu</title>
+  <style>
+    /* ========================
+       VARIABLES & BASE STYLES
+       ======================== */
+    :root{
+      --nav-height: 68px;
+      --transition-fast: 200ms;
+      --bg: rgba(255,255,255,0.85);
+      --bg-scrolled: rgba(8,24,48,0.95);
+      --accent: #ff6a00; /* orange accent */
+      --text: #061132;
+      --muted: #6b7280;
+      --glass: rgba(255,255,255,0.6);
+      --max-width: 1100px;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      line-height:1.45;
+      background:linear-gradient(180deg,#f7f8fb 0%, #ffffff 100%);
+    }
+
+    /* ========================
+       NAVIGATION LAYOUT
+       ======================== */
+    .nav{
+      position:fixed;
+      left:0;right:0;top:0;
+      height:var(--nav-height);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      z-index:1000;
+      transition:background var(--transition-fast) ease, box-shadow var(--transition-fast) ease, transform 300ms ease;
+      background:var(--bg);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      box-shadow: none;
+    }
+
+    .nav.scrolled{
+      background:var(--bg-scrolled);
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(6,17,40,0.32);
+      transform: translateY(-1px);
+    }
+
+    .nav__container{
+      width:100%;
+      max-width:var(--max-width);
+      padding:0 20px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:16px;
+    }
+
+    .brand{
+      display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;
+      font-weight:600;font-size:18px
+    }
+
+    .brand__logo{
+      width:40px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+      background:linear-gradient(135deg,#ff8a00,#ff6a00);
+      color:white;font-weight:700;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,0.12)
+    }
+
+    /* Menu */
+    .menu{
+      display:flex;align-items:center;gap:8px;list-style:none;margin:0;padding:0
+    }
+
+    .menu__item{position:relative}
+    .menu__link{
+      display:inline-block;padding:10px 14px;border-radius:8px;text-decoration:none;color:inherit;transition:all var(--transition-fast) ease;font-weight:500
+    }
+
+    /* hover style (desktop) */
+    .menu__link:hover{transform:translateY(-3px);box-shadow:0 6px 18px rgba(6,17,40,0.08)}
+
+    /* active / highlighted link */
+    .menu__link--accent{
+      color:var(--accent);
+      border-bottom:3px solid transparent; /* leaves space for underline animation */
+    }
+
+    .menu__link--accent::after{
+      content:'';display:block;height:3px;border-radius:3px;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform 220ms ease;margin-top:6px
+    }
+
+    .menu__link--accent.active::after{transform:scaleX(1)}
+
+    /* small pill to indicate new / notify */
+    .badge{display:inline-block;background:var(--accent);color:#fff;font-size:11px;padding:4px 8px;border-radius:20px;margin-left:8px}
+
+    /* Hamburger (mobile) */
+    .hamburger{display:none;border:0;background:transparent;padding:8px;border-radius:8px;cursor:pointer}
+    .hamburger__lines{width:24px;height:2px;background:currentColor;display:block;position:relative}
+    .hamburger__lines::before,.hamburger__lines::after{content:'';position:absolute;left:0;right:0;height:2px;background:currentColor}
+    .hamburger__lines::before{top:-7px}
+    .hamburger__lines::after{top:7px}
+
+    /* Mobile menu panel */
+    .mobile-panel{display:none;position:fixed;left:0;right:0;top:var(--nav-height);background:var(--bg);backdrop-filter:blur(6px);padding:20px;border-bottom:1px solid rgba(0,0,0,0.04)}
+    .mobile-panel.open{display:block}
+
+    /* ========================
+       PAGE CONTENT (demo)
+       ======================== */
+    main{padding-top:calc(var(--nav-height) + 30px);max-width:var(--max-width);margin:0 auto;padding-left:20px;padding-right:20px}
+    .hero{display:flex;flex-direction:column;gap:18px;padding:60px 0}
+    .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}
+    .card{background:white;padding:18px;border-radius:12px;box-shadow:0 8px 20px rgba(17,24,39,0.06)}
+
+    /* ========================
+       SCROLL PROGRESS (nice extra)
+       ======================== */
+    .progress-wrap{position:fixed;right:14px;bottom:14px;background:rgba(0,0,0,0.55);color:#fff;padding:8px 10px;border-radius:999px;font-size:13px;z-index:1200}
+
+    /* ========================
+       RESPONSIVE
+       ======================== */
+    @media (max-width:880px){
+      .menu{display:none}
+      .hamburger{display:inline-flex}
+    }
+
+    @media (max-width:520px){
+      :root{--nav-height:60px}
+      .brand{font-size:15px}
+      .brand__logo{width:36px;height:36px}
+    }
+
+    /* utility small helper to simulate page sections */
+    section{padding:36px 0}
+  </style>
+</head>
+<body>
+
+  <nav class="nav" id="siteNav" aria-label="Main navigation">
+    <div class="nav__container">
+      <a href="#home" class="brand" id="brand">
+        <span class="brand__logo" aria-hidden>OR</span>
+        <span class="brand__name">OrangeRipple</span>
+      </a>
+
+      <ul class="menu" id="menu">
+        <li class="menu__item"><a class="menu__link menu__link--accent active" href="#home" data-link>Home</a></li>
+        <li class="menu__item"><a class="menu__link" href="#features" data-link>Features</a></li>
+        <li class="menu__item"><a class="menu__link" href="#pricing" data-link>Pricing</a></li>
+        <li class="menu__item"><a class="menu__link" href="#about" data-link>About</a></li>
+        <li class="menu__item"><a class="menu__link" href="#contact" data-link>Contact<span class="badge">New</span></a></li>
+      </ul>
+
+      <button class="hamburger" id="hamburger" aria-expanded="false" aria-controls="mobilePanel" aria-label="Toggle menu">
+        <span class="hamburger__lines"></span>
+      </button>
+    </div>
+
+    <!-- mobile menu panel -->
+    <div id="mobilePanel" class="mobile-panel" role="region" aria-hidden="true">
+      <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px">
+        <li><a class="menu__link" href="#home">Home</a></li>
+        <li><a class="menu__link" href="#features">Features</a></li>
+        <li><a class="menu__link" href="#pricing">Pricing</a></li>
+        <li><a class="menu__link" href="#about">About</a></li>
+        <li><a class="menu__link" href="#contact">Contact</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main>
+    <section class="hero" id="home">
+      <h1 style="margin:0">Interactive Navigation Demo</h1>
+      <p style="margin:0;color:var(--muted)">This demo shows a fixed nav that changes style on scroll and has interactive hover and mobile behaviours.</p>
+    </section>
+
+    <!-- sample content to scroll -->
+    <section id="features">
+      <h2>Features</h2>
+      <div class="cards">
+        <div class="card"><strong>Fixed & Visible</strong><p>Navigation stays at top on all pages — simply include this file or the header component on every page.</p></div>
+        <div class="card"><strong>Scroll-aware</strong><p>Changes background, text color, and shadow when you scroll past a threshold to improve legibility.</p></div>
+        <div class="card"><strong>Hover effects</strong><p>Menu items lift on hover and have an animated underline for the primary link.</p></div>
+        <div class="card"><strong>Mobile-ready</strong><p>Hamburger toggles a mobile panel. It's keyboard accessible and respects reduced-motion settings.</p></div>
+      </div>
+    </section>
+
+    <section id="pricing">
+      <h2>Pricing</h2>
+      <p>Choose a plan that fits your needs. Transparent pricing, no hidden fees.</p>
+      <div style="height:700px"></div>
+    </section>
+
+    <section id="about">
+      <h2>About</h2>
+      <p>Short about info. Scroll more to see the nav change.</p>
+      <div style="height:700px"></div>
+    </section>
+
+    <section id="contact">
+      <h2>Contact</h2>
+      <p>Contact details here.</p>
+      <div style="height:400px"></div>
+    </section>
+  </main>
+
+  <div class="progress-wrap" id="progressWrap">0%</div>
+
+  <script>
+    (function(){
+      const nav = document.getElementById('siteNav');
+      const hamburger = document.getElementById('hamburger');
+      const mobilePanel = document.getElementById('mobilePanel');
+      const links = Array.from(document.querySelectorAll('[data-link]'));
+      const progressWrap = document.getElementById('progressWrap');
+
+      const SCROLL_THRESHOLD = 60; // px to trigger scrolled style
+
+      // Respect prefers-reduced-motion
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function onScroll(){
+        const y = window.scrollY || window.pageYOffset;
+        if(y > SCROLL_THRESHOLD) nav.classList.add('scrolled'); else nav.classList.remove('scrolled');
+
+        // update scroll progress
+        const doc = document.documentElement;
+        const scrollTop = doc.scrollTop || document.body.scrollTop;
+        const scrollHeight = doc.scrollHeight - doc.clientHeight;
+        const pct = scrollHeight ? Math.round((scrollTop / scrollHeight) * 100) : 0;
+        progressWrap.textContent = pct + '%';
+      }
+
+      // Smoothly set active link based on click and scroll into view
+      function setActiveLink(targetHash){
+        links.forEach(l => l.classList.remove('active'));
+        const target = links.find(l => l.getAttribute('href') === targetHash);
+        if(target) target.classList.add('active');
+      }
+
+      // Click handlers for links (smooth scroll + active state)
+      links.forEach(link => {
+        link.addEventListener('click', (e)=>{
+          e.preventDefault();
+          const href = link.getAttribute('href');
+          const el = document.querySelector(href);
+          if(el){
+            const top = el.getBoundingClientRect().top + window.pageYOffset - (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--nav-height')) || 68) + 8;
+            if(!reduceMotion){
+              window.scrollTo({top, behavior:'smooth'});
+            } else {
+              window.scrollTo(0, top);
+            }
+            setActiveLink(href);
+            // close mobile panel when link clicked
+            closeMobile();
+          }
+        })
+      });
+
+      // Toggle mobile panel
+      function openMobile(){
+        mobilePanel.classList.add('open');
+        hamburger.setAttribute('aria-expanded','true');
+        mobilePanel.setAttribute('aria-hidden','false');
+      }
+      function closeMobile(){
+        mobilePanel.classList.remove('open');
+        hamburger.setAttribute('aria-expanded','false');
+        mobilePanel.setAttribute('aria-hidden','true');
+      }
+
+      hamburger.addEventListener('click', ()=>{
+        const isOpen = mobilePanel.classList.contains('open');
+        if(isOpen) closeMobile(); else openMobile();
+      });
+
+      // Close mobile panel on escape key
+      document.addEventListener('keydown', (e)=>{
+        if(e.key === 'Escape') closeMobile();
+      });
+
+      // IntersectionObserver to update active link while scrolling
+      const sectionIds = links.map(l => l.getAttribute('href')).filter(Boolean);
+      const sections = sectionIds.map(id => document.querySelector(id)).filter(Boolean);
+
+      if('IntersectionObserver' in window){
+        const io = new IntersectionObserver((entries)=>{
+          entries.forEach(entry=>{
+            if(entry.isIntersecting && entry.intersectionRatio > 0.5){
+              setActiveLink('#' + entry.target.id);
+            }
+          })
+        },{threshold:[0.5]});
+        sections.forEach(s=>io.observe(s));
+      }
+
+      // initial
+      onScroll();
+      window.addEventListener('scroll', onScroll, {passive:true});
+
+      // small accessibility improvement: when focus moves to nav links, ensure nav has scrolled style for contrast
+      document.querySelectorAll('.menu__link').forEach(a=>{
+        a.addEventListener('focus', ()=>nav.classList.add('scrolled'));
+        a.addEventListener('blur', ()=>{
+          if(window.scrollY < SCROLL_THRESHOLD) nav.classList.remove('scrolled');
+        })
+      });
+
+    })();
+  </script>
+</body>
+</html>
